@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEUTRAL GROUND — War News Signal Analysis</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,600;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --surface2: #1a1a1a;
+    --border: #2a2a2a;
+    --text: #e8e8e8;
+    --muted: #666;
+    --accent: #c8a96e;
+    --confirmed: #4caf7d;
+    --disputed: #e05c5c;
+    --unknown: #7a9cc4;
+    --pending: #c8a96e;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 58px;
+    position: sticky;
+    top: 0;
+    background: var(--bg);
+    z-index: 100;
+  }
+
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 24px;
+    letter-spacing: 5px;
+    color: var(--accent);
+  }
+
+  .logo-sub {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    margin-left: 14px;
+  }
+
+  nav {
+    display: flex;
+    gap: 2px;
+  }
+
+  .tab {
+    padding: 7px 18px;
+    border: 1px solid transparent;
+    background: none;
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .tab.active { border-color: var(--accent); color: var(--accent); }
+  .tab:hover:not(.active) { color: var(--text); border-color: var(--border); }
+
+  .tab.admin-tab { border-color: #333; color: #444; }
+  .tab.admin-tab:hover { color: var(--muted); border-color: var(--muted); }
+  .tab.admin-tab.active { border-color: #7a9cc4; color: #7a9cc4; }
+
+  .live-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--disputed);
+    letter-spacing: 1px;
+  }
+
+  .live-dot {
+    width: 6px; height: 6px;
+    background: var(--disputed);
+    border-radius: 50%;
+    animation: pulse 1.5s infinite;
+  }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+  /* TICKER */
+  .ticker {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+    height: 32px;
+    display: flex;
+    align-items: center;
+  }
+
+  .ticker-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    background: var(--accent);
+    color: var(--bg);
+    padding: 0 12px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    font-weight: 600;
+  }
+
+  .ticker-track {
+    overflow: hidden;
+    flex: 1;
+  }
+
+  .ticker-content {
+    display: flex;
+    animation: scroll 50s linear infinite;
+    white-space: nowrap;
+    gap: 60px;
+    padding-left: 20px;
+  }
+
+  .ticker-content:hover { animation-play-state: paused; }
+
+  .ticker-item {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .t-conf { color: var(--confirmed); }
+  .t-pend { color: var(--pending); }
+  .t-disp { color: var(--disputed); }
+
+  @keyframes scroll { from{transform:translateX(0)} to{transform:translateX(-50%)} }
+
+  /* MAIN LAYOUT */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    min-height: calc(100vh - 90px);
+  }
+
+  .main-col { border-right: 1px solid var(--border); }
+
+  /* SECTION HEADER */
+  .sec-head {
+    padding: 16px 28px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .sec-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 16px;
+    letter-spacing: 3px;
+    color: var(--muted);
+  }
+
+  .filter-row { display: flex; gap: 4px; flex-wrap: wrap; }
+
+  .fbtn {
+    padding: 4px 12px;
+    border: 1px solid var(--border);
+    background: none;
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-transform: uppercase;
+  }
+
+  .fbtn:hover { border-color: var(--text); color: var(--text); }
+  .fbtn.active { border-color: var(--text); color: var(--text); }
+  .fbtn.fc.active { border-color: var(--confirmed); color: var(--confirmed); }
+  .fbtn.fp.active { border-color: var(--pending); color: var(--pending); }
+  .fbtn.fd.active { border-color: var(--disputed); color: var(--disputed); }
+
+  /* ===== AI ANALYSIS EVENTS ===== */
+  .event-card {
+    border-bottom: 1px solid var(--border);
+    padding: 22px 28px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  .event-card:hover { background: var(--surface); }
+  .event-card.open { background: var(--surface); }
+
+  .ev-top { display: flex; gap: 16px; align-items: flex-start; }
+  .ev-left { flex: 1; }
+
+  .ev-meta {
+    display: flex; gap: 8px; align-items: center;
+    margin-bottom: 7px;
+  }
+
+  .ctag {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px; letter-spacing: 1.5px;
+    padding: 2px 7px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .tstamp {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; color: var(--muted);
+  }
+
+  .ev-title { font-size: 14px; font-weight: 400; line-height: 1.45; margin-bottom: 11px; }
+
+  .src-row { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .spill {
+    display: flex; align-items: center; gap: 4px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; color: var(--muted);
+    padding: 2px 7px; border: 1px solid var(--border);
+  }
+
+  .sdot { width: 5px; height: 5px; border-radius: 50%; }
+  .sd-c { background: var(--confirmed); }
+  .sd-d { background: var(--disputed); }
+  .sd-s { background: #444; }
+  .sd-p { background: var(--pending); }
+
+  /* STATUS BLOCK */
+  .ev-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+
+  .sbadge {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; letter-spacing: 1px;
+    padding: 3px 9px; text-transform: uppercase;
+  }
+
+  .sbadge.confirmed { background: var(--confirmed); color: #000; }
+  .sbadge.pending { border: 1px solid var(--pending); color: var(--pending); }
+  .sbadge.disputed { background: var(--disputed); color: #fff; }
+
+  .prob-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 38px; line-height: 1; letter-spacing: 1px;
+  }
+
+  .pn-c { color: var(--confirmed); }
+  .pn-p { color: var(--pending); }
+  .pn-d { color: var(--disputed); }
+
+  .prob-lbl {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px; color: var(--muted);
+    letter-spacing: 1px; text-align: right;
+  }
+
+  /* EXPANDED DETAIL */
+  .ev-detail { display: none; margin-top: 18px; border-top: 1px solid var(--border); padding-top: 18px; }
+  .event-card.open .ev-detail { display: block; }
+
+  .sides-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 1px; background: var(--border); margin-bottom: 14px;
+  }
+
+  .side-blk { background: var(--bg); padding: 14px; }
+
+  .side-lbl {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; letter-spacing: 1.5px;
+    color: var(--muted); margin-bottom: 8px; text-transform: uppercase;
+  }
+
+  .side-txt { font-size: 13px; line-height: 1.6; font-style: italic; color: var(--text); }
+  .side-src { margin-top: 8px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--muted); }
+
+  .ai-box {
+    background: var(--surface2);
+    border-left: 2px solid var(--accent);
+    padding: 13px 15px;
+  }
+
+  .ai-lbl {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; letter-spacing: 2px;
+    color: var(--accent); margin-bottom: 7px;
+  }
+
+  .ai-txt { font-size: 13px; line-height: 1.7; color: var(--text); opacity: 0.85; }
+
+  .pbar-wrap { margin-top: 14px; }
+
+  .pbar-row {
+    display: flex; justify-content: space-between;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; color: var(--muted); margin-bottom: 5px;
+  }
+
+  .pbar { height: 2px; background: var(--border); margin-bottom: 10px; }
+  .pfill { height: 100%; transition: width 0.8s ease; }
+
+  /* ===== RAW NEWS ===== */
+  .raw-grid { display: grid; grid-template-columns: 1fr 1fr; }
+
+  .raw-col { border-right: 1px solid var(--border); }
+  .raw-col:last-child { border-right: none; }
+
+  .raw-col-head {
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--border);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; letter-spacing: 2px;
+    color: var(--muted); text-transform: uppercase;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .raw-art {
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+  }
+
+  .raw-art:hover { background: var(--surface); }
+
+  .raw-src {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; color: var(--accent);
+    margin-bottom: 5px; letter-spacing: 1px;
+  }
+
+  .raw-ttl { font-size: 13px; line-height: 1.5; margin-bottom: 7px; }
+
+  .raw-bot {
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--muted);
+  }
+
+  .raw-link {
+    color: var(--accent); text-decoration: none; font-size: 10px;
+    font-family: 'IBM Plex Mono', monospace; letter-spacing: 1px;
+  }
+
+  .raw-link:hover { text-decoration: underline; }
+
+  /* ===== ADMIN PANEL ===== */
+  .admin-wrap {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 32px 24px;
+  }
+
+  .admin-head {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px; letter-spacing: 4px;
+    color: var(--unknown); margin-bottom: 6px;
+  }
+
+  .admin-sub {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; color: var(--muted);
+    margin-bottom: 28px; letter-spacing: 1px;
+  }
+
+  /* FORM */
+  .form-section {
+    border: 1px solid var(--border);
+    margin-bottom: 20px;
+  }
+
+  .form-sec-title {
+    padding: 10px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; letter-spacing: 2px;
+    color: var(--muted); text-transform: uppercase;
+  }
+
+  .form-body { padding: 20px; }
+
+  .form-row { margin-bottom: 16px; }
+
+  .form-row label {
+    display: block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; letter-spacing: 1.5px;
+    color: var(--muted); text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .form-row input,
+  .form-row textarea,
+  .form-row select {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 13px;
+    padding: 9px 12px;
+    outline: none;
+    transition: border-color 0.15s;
+    resize: vertical;
+  }
+
+  .form-row input:focus,
+  .form-row textarea:focus,
+  .form-row select:focus {
+    border-color: var(--accent);
+  }
+
+  .form-row select option { background: var(--bg); }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .sides-form { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); }
+  .side-form-blk { background: var(--bg); padding: 16px; }
+  .side-form-lbl {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; letter-spacing: 1.5px;
+    color: var(--muted); margin-bottom: 10px; text-transform: uppercase;
+  }
+
+  .side-form-blk textarea {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 13px;
+    padding: 9px 12px;
+    outline: none;
+    resize: vertical;
+    min-height: 80px;
+    transition: border-color 0.15s;
+  }
+
+  .side-form-blk textarea:focus { border-color: var(--accent); }
+
+  .side-form-blk input {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 12px;
+    padding: 7px 10px;
+    outline: none;
+    margin-top: 6px;
+    transition: border-color 0.15s;
+  }
+
+  .side-form-blk input:focus { border-color: var(--accent); }
+
+  /* PROB SLIDER */
+  .prob-row { display: flex; align-items: center; gap: 16px; }
+
+  .prob-slider {
+    flex: 1;
+    -webkit-appearance: none;
+    height: 2px;
+    background: var(--border);
+    outline: none;
+  }
+
+  .prob-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    background: var(--accent);
+    cursor: pointer;
+  }
+
+  .prob-display {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 32px;
+    color: var(--accent);
+    min-width: 55px;
+    text-align: right;
+  }
+
+  /* STATUS SELECT VISUAL */
+  .status-select-row { display: flex; gap: 8px; }
+
+  .status-opt {
+    flex: 1;
+    padding: 8px;
+    border: 1px solid var(--border);
+    background: none;
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; letter-spacing: 1px;
+    cursor: pointer; text-align: center;
+    transition: all 0.15s;
+    text-transform: uppercase;
+  }
+
+  .status-opt:hover { border-color: var(--text); color: var(--text); }
+  .status-opt.sel-confirmed { border-color: var(--confirmed); color: var(--confirmed); background: rgba(76,175,125,0.05); }
+  .status-opt.sel-pending { border-color: var(--pending); color: var(--pending); background: rgba(200,169,110,0.05); }
+  .status-opt.sel-disputed { border-color: var(--disputed); color: var(--disputed); background: rgba(224,92,92,0.05); }
+
+  /* SUBMIT BTN */
+  .submit-btn {
+    width: 100%;
+    padding: 13px;
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 18px;
+    letter-spacing: 3px;
+    cursor: pointer;
+    transition: opacity 0.15s;
+    margin-top: 8px;
+  }
+
+  .submit-btn:hover { opacity: 0.85; }
+
+  /* SUBMITTED ENTRIES */
+  .entries-head {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; letter-spacing: 2px;
+    color: var(--muted); text-transform: uppercase;
+    margin: 24px 0 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+
+  .entry-count {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px; color: var(--accent);
+  }
+
+  .entry-item {
+    border: 1px solid var(--border);
+    margin-bottom: 10px;
+    padding: 14px 16px;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+    animation: fadeIn 0.3s ease;
+  }
+
+  @keyframes fadeIn { from{opacity:0;transform:translateY(-6px)} to{opacity:1;transform:translateY(0)} }
+
+  .entry-main { flex: 1; }
+
+  .entry-title { font-size: 13px; margin-bottom: 6px; line-height: 1.4; }
+
+  .entry-meta {
+    display: flex; gap: 8px; flex-wrap: wrap;
+    font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--muted);
+  }
+
+  .entry-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+  .entry-btn {
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    background: none;
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .entry-btn:hover { border-color: var(--text); color: var(--text); }
+  .entry-btn.publish { border-color: var(--confirmed); color: var(--confirmed); }
+  .entry-btn.publish:hover { background: var(--confirmed); color: #000; }
+  .entry-btn.del:hover { border-color: var(--disputed); color: var(--disputed); }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    padding: 12px 20px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px; color: var(--accent);
+    letter-spacing: 1px;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.3s;
+    z-index: 999;
+  }
+
+  .toast.show { opacity: 1; }
+
+  /* SIDEBAR */
+  .sidebar { padding: 0; }
+
+  .sb-sec { border-bottom: 1px solid var(--border); padding: 18px 20px; }
+
+  .sb-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; letter-spacing: 2px;
+    color: var(--muted); text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  .conflict-list { display: flex; flex-direction: column; gap: 3px; }
+
+  .conflict-item {
+    padding: 9px 11px;
+    border: 1px solid var(--border);
+    cursor: pointer; transition: all 0.15s;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+
+  .conflict-item.active { border-color: var(--accent); background: rgba(200,169,110,0.04); }
+  .conflict-item:hover:not(.active) { border-color: var(--muted); }
+  .conflict-name { font-size: 13px; }
+  .conflict-count { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--muted); }
+
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); }
+
+  .stat-cell { background: var(--bg); padding: 11px; text-align: center; }
+  .stat-n { font-family: 'Bebas Neue', sans-serif; font-size: 26px; line-height: 1; }
+  .stat-l { font-family: 'IBM Plex Mono', monospace; font-size: 9px; color: var(--muted); letter-spacing: 1px; margin-top: 3px; }
+  .n-c { color: var(--confirmed); }
+  .n-p { color: var(--pending); }
+  .n-d { color: var(--disputed); }
+  .n-u { color: var(--unknown); }
+
+  .silence-item { padding: 11px 0; border-bottom: 1px solid var(--border); }
+  .silence-item:last-child { border-bottom: none; }
+  .silence-ev { font-size: 12px; margin-bottom: 5px; line-height: 1.4; }
+  .silence-tags { display: flex; gap: 5px; flex-wrap: wrap; }
+  .stag {
+    font-family: 'IBM Plex Mono', monospace; font-size: 9px;
+    padding: 2px 6px; border: 1px solid var(--border); color: var(--muted);
+  }
+  .stag.sp { border-color: var(--confirmed); color: var(--confirmed); }
+
+  .legend { display: flex; flex-direction: column; gap: 9px; }
+  .legend-item { display: flex; align-items: flex-start; gap: 9px; }
+  .leg-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
+  .leg-txt { font-size: 12px; line-height: 1.5; color: var(--muted); }
+  .leg-txt strong { color: var(--text); font-weight: 400; }
+
+  @media (max-width: 900px) {
+    .two-col { grid-template-columns: 1fr; }
+    .raw-grid { grid-template-columns: 1fr; }
+    .sides-grid, .sides-form { grid-template-columns: 1fr; }
+    .form-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div style="display:flex;align-items:center">
+    <span class="logo">NEUTRAL GROUND</span>
+    <span class="logo-sub">WAR SIGNAL ANALYSIS</span>
+  </div>
+  <nav>
+    <button class="tab active" onclick="showPage('ai', this)">AI Analysis</button>
+    <button class="tab" onclick="showPage('raw', this)">Raw News</button>
+    <button class="tab admin-tab" onclick="showPage('admin', this)">+ Submit</button>
+  </nav>
+  <div class="live-badge">
+    <div class="live-dot"></div>
+    LIVE
+  </div>
+</header>
+
+<div class="ticker">
+  <div class="ticker-label">SIGNAL</div>
+  <div class="ticker-track">
+    <div class="ticker-content" id="ticker-inner">
+      <span class="ticker-item"><span class="t-conf">✓ CONFIRMED</span> — Khamenei death confirmed by Iranian state media · 100%</span>
+      <span class="ticker-item"><span class="t-pend">~ PENDING</span> — IDF ground operation in northern Gaza expanding · 68%</span>
+      <span class="ticker-item"><span class="t-disp">✗ DISPUTED</span> — Chemical weapons claim in Sudan · 31%</span>
+      <span class="ticker-item"><span class="t-pend">~ PENDING</span> — Ceasefire negotiations in Doha resumed · 72%</span>
+      <span class="ticker-item"><span class="t-conf">✓ CONFIRMED</span> — Khamenei death confirmed by Iranian state media · 100%</span>
+      <span class="ticker-item"><span class="t-pend">~ PENDING</span> — IDF ground operation in northern Gaza expanding · 68%</span>
+      <span class="ticker-item"><span class="t-disp">✗ DISPUTED</span> — Chemical weapons claim in Sudan · 31%</span>
+      <span class="ticker-item"><span class="t-pend">~ PENDING</span> — Ceasefire negotiations in Doha resumed · 72%</span>
+    </div>
+  </div>
+</div>
+
+<!-- ===== AI ANALYSIS PAGE ===== -->
+<div class="page active" id="page-ai">
+  <div class="two-col">
+    <div class="main-col">
+      <div class="sec-head">
+        <div class="sec-title">AI Signal Analysis</div>
+        <div class="filter-row">
+          <button class="fbtn active" onclick="filterAI('all',this)">All</button>
+          <button class="fbtn fc" onclick="filterAI('confirmed',this)">✓ Confirmed</button>
+          <button class="fbtn fp" onclick="filterAI('pending',this)">~ Pending</button>
+          <button class="fbtn fd" onclick="filterAI('disputed',this)">✗ Disputed</button>
+        </div>
+      </div>
+
+      <div id="ai-events">
+
+        <div class="event-card" data-status="confirmed" onclick="toggleCard(this)">
+          <div class="ev-top">
+            <div class="ev-left">
+              <div class="ev-meta">
+                <span class="ctag">Iran · Israel</span>
+                <span class="tstamp">Mar 1, 2026 · 09:14 UTC</span>
+              </div>
+              <div class="ev-title">Supreme Leader Ali Khamenei reported dead — Iranian state media confirms</div>
+              <div class="src-row">
+                <span class="spill"><span class="sdot sd-p"></span>Times of Israel</span>
+                <span class="spill"><span class="sdot sd-p"></span>AP News</span>
+                <span class="spill"><span class="sdot sd-s"></span>IRNA (silent 14h)</span>
+                <span class="spill"><span class="sdot sd-c"></span>IRNA (confirmed)</span>
+              </div>
+            </div>
+            <div class="ev-right">
+              <span class="sbadge confirmed">✓ Confirmed</span>
+              <div class="prob-num pn-c">100%</div>
+              <div class="prob-lbl">PROBABILITY</div>
+            </div>
+          </div>
+          <div class="ev-detail">
+            <div class="sides-grid">
+              <div class="side-blk">
+                <div class="side-lbl">🇮🇱 Israeli / Western Media</div>
+                <div class="side-txt">"Supreme Leader Ali Khamenei has died, according to multiple Israeli intelligence sources. The news broke early morning, with major Western outlets confirming within hours."</div>
+                <div class="side-src">Sources: Times of Israel, Reuters, AP, BBC</div>
+              </div>
+              <div class="side-blk">
+                <div class="side-lbl">🇮🇷 Iranian State Media</div>
+                <div class="side-txt">Initially silent for ~14 hours. IRNA and Press TV subsequently confirmed the death, with state television broadcasting mourning programming and announcing national mourning period.</div>
+                <div class="side-src">Sources: IRNA, Press TV, IRIB</div>
+              </div>
+            </div>
+            <div class="ai-box">
+              <div class="ai-lbl">⬡ AI SIGNAL ANALYSIS</div>
+              <div class="ai-txt">Western media claimed the event ~14 hours before Iranian confirmation. Iran's prolonged <strong>silence</strong> — rather than active denial — was treated as a significant signal (+35% weight). When adversarial state media actively confirms a claim made by the opposing side, this constitutes the highest confidence indicator. Status upgraded to <strong>100%</strong> upon IRNA publication.</div>
+              <div class="pbar-wrap">
+                <div class="pbar-row"><span>Yesterday (Western claim only)</span><span>75–80%</span></div>
+                <div class="pbar"><div class="pfill" style="width:78%;background:var(--pending)"></div></div>
+                <div class="pbar-row"><span>Today (Both sides confirmed)</span><span>100%</span></div>
+                <div class="pbar"><div class="pfill" style="width:100%;background:var(--confirmed)"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="event-card" data-status="pending" onclick="toggleCard(this)">
+          <div class="ev-top">
+            <div class="ev-left">
+              <div class="ev-meta">
+                <span class="ctag">Gaza · Israel</span>
+                <span class="tstamp">Mar 1, 2026 · 06:30 UTC</span>
+              </div>
+              <div class="ev-title">IDF announces expanded ground operation into northern Gaza corridors</div>
+              <div class="src-row">
+                <span class="spill"><span class="sdot sd-c"></span>IDF Spokesperson</span>
+                <span class="spill"><span class="sdot sd-p"></span>Al Jazeera</span>
+                <span class="spill"><span class="sdot sd-s"></span>Hamas (silent)</span>
+              </div>
+            </div>
+            <div class="ev-right">
+              <span class="sbadge pending">~ Pending</span>
+              <div class="prob-num pn-p">68%</div>
+              <div class="prob-lbl">PROBABILITY</div>
+            </div>
+          </div>
+          <div class="ev-detail">
+            <div class="sides-grid">
+              <div class="side-blk">
+                <div class="side-lbl">🇮🇱 IDF / Israeli Sources</div>
+                <div class="side-txt">"IDF Spokesperson confirmed the commencement of an expanded ground phase targeting tunnel infrastructure in the northern corridor."</div>
+                <div class="side-src">Sources: IDF Spokesperson, i24News, Ynet</div>
+              </div>
+              <div class="side-blk">
+                <div class="side-lbl">🇵🇸 Gaza / Regional Sources</div>
+                <div class="side-txt">Al Jazeera and local correspondents report increased military activity consistent with ground movements. Hamas military wing has not issued official statement on scope.</div>
+                <div class="side-src">Sources: Al Jazeera, Wafa Agency</div>
+              </div>
+            </div>
+            <div class="ai-box">
+              <div class="ai-lbl">⬡ AI SIGNAL ANALYSIS</div>
+              <div class="ai-txt">One side (IDF) officially confirmed. Al Jazeera's independent reporting aligns with IDF's claim. Hamas silence on scope is typical operational security behavior, not contradiction. Rated <strong>68%</strong>: confirmed by one party, independently corroborated, no active denial.</div>
+              <div class="pbar-wrap">
+                <div class="pbar-row"><span>Current confidence</span><span>68%</span></div>
+                <div class="pbar"><div class="pfill" style="width:68%;background:var(--pending)"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="event-card" data-status="disputed" onclick="toggleCard(this)">
+          <div class="ev-top">
+            <div class="ev-left">
+              <div class="ev-meta">
+                <span class="ctag">Sudan</span>
+                <span class="tstamp">Feb 28, 2026 · 21:05 UTC</span>
+              </div>
+              <div class="ev-title">SAF claims RSF used chemical agents in Khartoum North — RSF actively denies</div>
+              <div class="src-row">
+                <span class="spill"><span class="sdot sd-p"></span>SAF statement</span>
+                <span class="spill"><span class="sdot sd-d"></span>RSF denial</span>
+                <span class="spill"><span class="sdot sd-s"></span>UN (investigating)</span>
+              </div>
+            </div>
+            <div class="ev-right">
+              <span class="sbadge disputed">✗ Disputed</span>
+              <div class="prob-num pn-d">31%</div>
+              <div class="prob-lbl">PROBABILITY</div>
+            </div>
+          </div>
+          <div class="ev-detail">
+            <div class="sides-grid">
+              <div class="side-blk">
+                <div class="side-lbl">🇸🇩 SAF (Sudan Armed Forces)</div>
+                <div class="side-txt">"SAF command accused RSF of deploying chlorine-based agents in Bahri district, citing 12 civilian casualties showing symptoms consistent with chemical exposure."</div>
+                <div class="side-src">Sources: SAF official statement, Sudan Tribune</div>
+              </div>
+              <div class="side-blk">
+                <div class="side-lbl">RSF Response</div>
+                <div class="side-txt">RSF issued a direct rebuttal within 3 hours, calling accusations "fabricated propaganda." RSF invited international observers but no independent verification has occurred.</div>
+                <div class="side-src">Sources: RSF official channels, Al Arabiya</div>
+              </div>
+            </div>
+            <div class="ai-box">
+              <div class="ai-lbl">⬡ AI SIGNAL ANALYSIS</div>
+              <div class="ai-txt">Both sides have issued directly contradictory statements. Active denial significantly lowers probability. Chemical weapons claims carry high propaganda value, warranting additional skepticism. Rated <strong>31%</strong> pending independent investigation.</div>
+              <div class="pbar-wrap">
+                <div class="pbar-row"><span>Current confidence</span><span>31%</span></div>
+                <div class="pbar"><div class="pfill" style="width:31%;background:var(--disputed)"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="sb-sec">
+        <div class="sb-title">Active Conflicts</div>
+        <div class="conflict-list">
+          <div class="conflict-item active"><span class="conflict-name">Iran · Israel · Gaza</span><span class="conflict-count">12 events</span></div>
+          <div class="conflict-item"><span class="conflict-name">Sudan Civil War</span><span class="conflict-count">6 events</span></div>
+          <div class="conflict-item"><span class="conflict-name">Ukraine · Russia</span><span class="conflict-count">21 events</span></div>
+          <div class="conflict-item"><span class="conflict-name">Yemen · Houthis</span><span class="conflict-count">8 events</span></div>
+        </div>
+      </div>
+      <div class="sb-sec">
+        <div class="sb-title">Today's Signal Stats</div>
+        <div class="stats-grid">
+          <div class="stat-cell"><div class="stat-n n-c" id="stat-confirmed">4</div><div class="stat-l">Confirmed</div></div>
+          <div class="stat-cell"><div class="stat-n n-p" id="stat-pending">11</div><div class="stat-l">Pending</div></div>
+          <div class="stat-cell"><div class="stat-n n-d" id="stat-disputed">3</div><div class="stat-l">Disputed</div></div>
+          <div class="stat-cell"><div class="stat-n n-u">5</div><div class="stat-l">Unknown</div></div>
+        </div>
+      </div>
+      <div class="sb-sec">
+        <div class="sb-title">Silence Tracker</div>
+        <div class="silence-item">
+          <div class="silence-ev">Khamenei death · 14h silence → confirmed</div>
+          <div class="silence-tags">
+            <span class="stag sp">IL/US: Speaking</span>
+            <span class="stag">IR: Silent 14h → Confirmed</span>
+          </div>
+        </div>
+        <div class="silence-item">
+          <div class="silence-ev">Gaza ground op · Hamas no official response</div>
+          <div class="silence-tags">
+            <span class="stag sp">IDF: Speaking</span>
+            <span class="stag">Hamas: Silent</span>
+          </div>
+        </div>
+        <div class="silence-item">
+          <div class="silence-ev">Doha talks · Both parties silent</div>
+          <div class="silence-tags">
+            <span class="stag">IL: Silent</span>
+            <span class="stag">Hamas: Silent</span>
+            <span class="stag sp">Qatar: Partial</span>
+          </div>
+        </div>
+      </div>
+      <div class="sb-sec">
+        <div class="sb-title">How We Calculate</div>
+        <div class="legend">
+          <div class="legend-item"><div class="leg-dot" style="background:var(--confirmed)"></div><div class="leg-txt"><strong>Both sides confirm</strong> — 95–100%. Adversarial corroboration.</div></div>
+          <div class="legend-item"><div class="leg-dot" style="background:var(--pending)"></div><div class="leg-txt"><strong>One side + silence</strong> — 55–80%. Silence = partial confirmation.</div></div>
+          <div class="legend-item"><div class="leg-dot" style="background:var(--disputed)"></div><div class="leg-txt"><strong>Active denial</strong> — 20–45%. Direct contradiction lowers probability.</div></div>
+          <div class="legend-item"><div class="leg-dot" style="background:var(--unknown)"></div><div class="leg-txt"><strong>No data</strong> — Listed for transparency only.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== RAW NEWS PAGE ===== -->
+<div class="page" id="page-raw">
+  <div class="two-col">
+    <div class="main-col">
+      <div class="sec-head">
+        <div class="sec-title">Raw News Feed</div>
+        <div class="filter-row">
+          <button class="fbtn active">All</button>
+          <button class="fbtn">Iran · Israel</button>
+          <button class="fbtn">Gaza</button>
+          <button class="fbtn">Sudan</button>
+        </div>
+      </div>
+      <div class="raw-grid" id="raw-articles">
+        <div class="raw-col">
+          <div class="raw-col-head">🇺🇸🇮🇱🇬🇧 Western / Israeli</div>
+          <div class="raw-art">
+            <div class="raw-src">TIMES OF ISRAEL</div>
+            <div class="raw-ttl">Khamenei's death signals possible power vacuum in Tehran as IRGC convenes emergency session</div>
+            <div class="raw-bot"><span>Mar 1 · 08:45 UTC</span><a href="https://www.timesofisrael.com" target="_blank" class="raw-link">SOURCE ↗</a></div>
+          </div>
+          <div class="raw-art">
+            <div class="raw-src">REUTERS</div>
+            <div class="raw-ttl">Western governments monitor Iran situation closely, US State Dept. declines to comment</div>
+            <div class="raw-bot"><span>Mar 1 · 07:22 UTC</span><a href="https://www.reuters.com" target="_blank" class="raw-link">SOURCE ↗</a></div>
+          </div>
+          <div class="raw-art">
+            <div class="raw-src">IDF SPOKESPERSON</div>
+            <div class="raw-ttl">IDF confirms northern Gaza ground operation entering new stage, targeting tunnel networks</div>
+            <div class="raw-bot"><span>Mar 1 · 06:30 UTC</span><a href="https://www.idf.il" target="_blank" class="raw-link">SOURCE ↗</a></div>
+          </div>
+          <div class="raw-art">
+            <div class="raw-src">BBC NEWS</div>
+            <div class="raw-ttl">Sudan: SAF accuses RSF of chemical weapons deployment, UN calls for probe</div>
+            <div class="raw-bot"><span>Feb 28 · 22:00 UTC</span><a href="https://www.bbc.com" target="_blank" class="raw-link">SOURCE ↗</a></div>
+          </div>
+        </div>
+        <div class="raw-col">
+          <div class="raw-col-head">🇮🇷🇶🇦 Iranian / Regional</div>
+          <div class="raw-art">
+            <div class="raw-src">IRNA (IRAN)</div>
+            <div class="raw-ttl">وفاة المرشد الأعلى السيد علي خامنئي — إعلان الحداد الوطني</div>
+            <div class="raw-bot"><span>Mar 1 · 09:14 UTC — <span style="color:var(--confirmed)">First official Iranian confirmation</span></span><a href="https://www.irna.ir" target="_blank" class="raw-link">SOURCE ↗</a></div>
+          </div>
+          <div class="raw-art">
+            <div class="raw-src">PRESS TV (IRAN)</div>
+            <div class="raw-ttl">Iran enters official mourning period; emergency session of Assembly of Experts convened</div>
+            <div class="raw-bot"><span>Mar 1 · 09:30 UTC</span><a href="https://www.presstv.ir" target="_blank" class="raw-link">SOURCE ↗</a></div>
+          </div>
+          <div class="raw-art">
+            <div class="raw-src">AL JAZEERA</div>
+            <div class="raw-ttl">Gaza residents report intense overnight military activity across northern corridors</div>
+            <div class="raw-bot"><span>Mar 1 · 07:00 UTC</span><a href="https://www.aljazeera.com" target="_blank" class="raw-link">SOURCE ↗</a></div>
+          </div>
+          <div class="raw-art">
+            <div class="raw-src">RSF OFFICIAL</div>
+            <div class="raw-ttl">RSF denies chemical weapons use in Khartoum North, invites international inspectors</div>
+            <div class="raw-bot"><span>Feb 28 · 21:05 UTC</span><a href="#" class="raw-link">SOURCE ↗</a></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="sidebar">
+      <div class="sb-sec">
+        <div class="sb-title">Active Conflicts</div>
+        <div class="conflict-list">
+          <div class="conflict-item active"><span class="conflict-name">Iran · Israel · Gaza</span><span class="conflict-count">12 events</span></div>
+          <div class="conflict-item"><span class="conflict-name">Sudan Civil War</span><span class="conflict-count">6 events</span></div>
+          <div class="conflict-item"><span class="conflict-name">Ukraine · Russia</span><span class="conflict-count">21 events</span></div>
+        </div>
+      </div>
+      <div class="sb-sec">
+        <div class="sb-title">How We Calculate</div>
+        <div class="legend">
+          <div class="legend-item"><div class="leg-dot" style="background:var(--confirmed)"></div><div class="leg-txt"><strong>Both sides confirm</strong> — 95–100%.</div></div>
+          <div class="legend-item"><div class="leg-dot" style="background:var(--pending)"></div><div class="leg-txt"><strong>One side + silence</strong> — 55–80%.</div></div>
+          <div class="legend-item"><div class="leg-dot" style="background:var(--disputed)"></div><div class="leg-txt"><strong>Active denial</strong> — 20–45%.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== ADMIN / SUBMIT PAGE ===== -->
+<div class="page" id="page-admin">
+  <div class="admin-wrap">
+    <div class="admin-head">SUBMIT NEWS ENTRY</div>
+    <div class="admin-sub">MANUAL CURATION · NEUTRAL GROUND EDITORIAL</div>
+
+    <!-- FORM -->
+    <div class="form-section">
+      <div class="form-sec-title">Event Information</div>
+      <div class="form-body">
+        <div class="form-row">
+          <label>Headline / Event Title *</label>
+          <input type="text" id="f-title" placeholder="Describe the event neutrally...">
+        </div>
+        <div class="form-grid">
+          <div class="form-row">
+            <label>Conflict</label>
+            <select id="f-conflict">
+              <option value="Iran · Israel">Iran · Israel</option>
+              <option value="Gaza · Israel">Gaza · Israel</option>
+              <option value="Iran · Israel · Gaza">Iran · Israel · Gaza</option>
+              <option value="Sudan">Sudan</option>
+              <option value="Ukraine · Russia">Ukraine · Russia</option>
+              <option value="Yemen · Houthis">Yemen · Houthis</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>Date / Time (UTC)</label>
+            <input type="text" id="f-time" placeholder="e.g. Mar 1, 2026 · 14:30 UTC">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-sec-title">What Each Side Says</div>
+      <div class="sides-form">
+        <div class="side-form-blk">
+          <div class="side-form-lbl">Side A — What they claim</div>
+          <textarea id="f-side-a" placeholder="Summarize Side A's claim or statement neutrally..."></textarea>
+          <input type="text" id="f-source-a" placeholder="Sources: e.g. Times of Israel, Reuters">
+        </div>
+        <div class="side-form-blk">
+          <div class="side-form-lbl">Side B — What they claim / silence</div>
+          <textarea id="f-side-b" placeholder="Summarize Side B's response, denial, or note their silence..."></textarea>
+          <input type="text" id="f-source-b" placeholder="Sources: e.g. IRNA, Press TV, Al Jazeera">
+        </div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-sec-title">AI Analysis & Signal Status</div>
+      <div class="form-body">
+        <div class="form-row">
+          <label>Status</label>
+          <div class="status-select-row">
+            <button class="status-opt sel-confirmed" id="s-confirmed" onclick="selectStatus('confirmed')">✓ Confirmed</button>
+            <button class="status-opt sel-pending" id="s-pending" onclick="selectStatus('pending')" style="border-color:var(--border);color:var(--muted);background:none">~ Pending</button>
+            <button class="status-opt" id="s-disputed" onclick="selectStatus('disputed')">✗ Disputed</button>
+          </div>
+          <input type="hidden" id="f-status" value="confirmed">
+        </div>
+        <div class="form-row">
+          <label>Probability — <span id="prob-val-lbl">100%</span></label>
+          <div class="prob-row">
+            <input type="range" class="prob-slider" id="f-prob" min="0" max="100" value="100" oninput="updateProb(this.value)">
+            <div class="prob-display" id="prob-display">100%</div>
+          </div>
+        </div>
+        <div class="form-row">
+          <label>AI Reasoning (optional)</label>
+          <textarea id="f-reasoning" placeholder="Explain the signal analysis: why this probability? What did silence / denial mean here?" style="min-height:80px"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <button class="submit-btn" onclick="submitEntry()">SUBMIT TO NEUTRAL GROUND</button>
+
+    <!-- SUBMITTED ENTRIES LIST -->
+    <div class="entries-head">
+      <span>SUBMITTED ENTRIES</span>
+      <span class="entry-count" id="entry-count">0</span>
+    </div>
+    <div id="entries-list"></div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast">✓ Entry submitted successfully</div>
+
+<script>
+  // ===== NAVIGATION =====
+  function showPage(id, btn) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('page-' + id).classList.add('active');
+    btn.classList.add('active');
+  }
+
+  // ===== AI FILTER =====
+  function filterAI(status, btn) {
+    document.querySelectorAll('.fbtn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.event-card').forEach(card => {
+      card.style.display = (status === 'all' || card.dataset.status === status) ? '' : 'none';
+    });
+  }
+
+  // ===== TOGGLE CARD =====
+  function toggleCard(card) {
+    const wasOpen = card.classList.contains('open');
+    document.querySelectorAll('.event-card').forEach(c => c.classList.remove('open'));
+    if (!wasOpen) card.classList.add('open');
+  }
+
+  // ===== ADMIN: STATUS SELECT =====
+  let selectedStatus = 'confirmed';
+
+  function selectStatus(s) {
+    selectedStatus = s;
+    document.getElementById('f-status').value = s;
+    ['confirmed','pending','disputed'].forEach(st => {
+      const btn = document.getElementById('s-' + st);
+      btn.className = 'status-opt';
+      if (st === s) btn.classList.add('sel-' + st);
+      else { btn.style.borderColor = 'var(--border)'; btn.style.color = 'var(--muted)'; btn.style.background = 'none'; }
+    });
+    // auto-set prob
+    const defaults = { confirmed: 100, pending: 65, disputed: 30 };
+    document.getElementById('f-prob').value = defaults[s];
+    updateProb(defaults[s]);
+  }
+
+  function updateProb(val) {
+    document.getElementById('prob-display').textContent = val + '%';
+    document.getElementById('prob-val-lbl').textContent = val + '%';
+    const color = val >= 80 ? 'var(--confirmed)' : val >= 50 ? 'var(--pending)' : 'var(--disputed)';
+    document.getElementById('prob-display').style.color = color;
+  }
+
+  // ===== SUBMIT ENTRY =====
+  let entries = [];
+
+  function submitEntry() {
+    const title = document.getElementById('f-title').value.trim();
+    if (!title) { showToast('⚠ Please enter a headline'); return; }
+
+    const entry = {
+      id: Date.now(),
+      title,
+      conflict: document.getElementById('f-conflict').value,
+      time: document.getElementById('f-time').value || new Date().toUTCString().slice(0,25) + ' UTC',
+      sideA: document.getElementById('f-side-a').value.trim(),
+      sourceA: document.getElementById('f-source-a').value.trim(),
+      sideB: document.getElementById('f-side-b').value.trim(),
+      sourceB: document.getElementById('f-source-b').value.trim(),
+      status: selectedStatus,
+      prob: document.getElementById('f-prob').value,
+      reasoning: document.getElementById('f-reasoning').value.trim(),
+      published: false
+    };
+
+    entries.unshift(entry);
+    renderEntries();
+    clearForm();
+    showToast('✓ Entry submitted successfully');
+  }
+
+  function renderEntries() {
+    const list = document.getElementById('entries-list');
+    document.getElementById('entry-count').textContent = entries.length;
+
+    list.innerHTML = entries.map(e => {
+      const statusColor = e.status === 'confirmed' ? 'var(--confirmed)' : e.status === 'pending' ? 'var(--pending)' : 'var(--disputed)';
+      const statusSymbol = e.status === 'confirmed' ? '✓' : e.status === 'pending' ? '~' : '✗';
+      return `
+        <div class="entry-item" id="entry-${e.id}">
+          <div class="entry-main">
+            <div class="entry-title">${e.title}</div>
+            <div class="entry-meta">
+              <span>${e.conflict}</span>
+              <span>${e.time}</span>
+              <span style="color:${statusColor}">${statusSymbol} ${e.status.toUpperCase()} · ${e.prob}%</span>
+              ${e.published ? '<span style="color:var(--confirmed)">● LIVE</span>' : '<span style="color:var(--muted)">● DRAFT</span>'}
+            </div>
+          </div>
+          <div class="entry-actions">
+            <button class="entry-btn publish" onclick="publishEntry(${e.id})">${e.published ? 'UNPUBLISH' : 'PUBLISH'}</button>
+            <button class="entry-btn del" onclick="deleteEntry(${e.id})">DELETE</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function publishEntry(id) {
+    const e = entries.find(x => x.id === id);
+    if (!e) return;
+    e.published = !e.published;
+    renderEntries();
+
+    if (e.published) {
+      // Add to AI analysis live
+      addToAIPanel(e);
+      // Add to raw news live
+      addToRawPanel(e);
+      // Update ticker
+      addToTicker(e);
+      showToast('✓ Published to Neutral Ground');
+    } else {
+      removeFromPanels(id);
+      showToast('Entry unpublished');
+    }
+  }
+
+  function addToAIPanel(e) {
+    const statusClass = e.status;
+    const probClass = e.status === 'confirmed' ? 'pn-c' : e.status === 'pending' ? 'pn-p' : 'pn-d';
+    const symb = e.status === 'confirmed' ? '✓ Confirmed' : e.status === 'pending' ? '~ Pending' : '✗ Disputed';
+    const sideAHtml = e.sideA ? `<div class="side-blk"><div class="side-lbl">Side A</div><div class="side-txt">${e.sideA}</div><div class="side-src">${e.sourceA || ''}</div></div>` : '';
+    const sideBHtml = e.sideB ? `<div class="side-blk"><div class="side-lbl">Side B</div><div class="side-txt">${e.sideB}</div><div class="side-src">${e.sourceB || ''}</div></div>` : '';
+    const reasoningHtml = e.reasoning ? `<div class="ai-box"><div class="ai-lbl">⬡ AI SIGNAL ANALYSIS</div><div class="ai-txt">${e.reasoning}</div><div class="pbar-wrap"><div class="pbar-row"><span>Probability</span><span>${e.prob}%</span></div><div class="pbar"><div class="pfill" style="width:${e.prob}%;background:${e.status==='confirmed'?'var(--confirmed)':e.status==='pending'?'var(--pending)':'var(--disputed)'}"></div></div></div></div>` : '';
+
+    const html = `
+      <div class="event-card" data-status="${statusClass}" data-entry-id="${e.id}" onclick="toggleCard(this)" style="animation:fadeIn 0.3s ease">
+        <div class="ev-top">
+          <div class="ev-left">
+            <div class="ev-meta">
+              <span class="ctag">${e.conflict}</span>
+              <span class="tstamp">${e.time}</span>
+            </div>
+            <div class="ev-title">${e.title}</div>
+            <div class="src-row">
+              ${e.sourceA ? `<span class="spill"><span class="sdot sd-p"></span>${e.sourceA.split(',')[0].trim()}</span>` : ''}
+              ${e.sourceB ? `<span class="spill"><span class="sdot sd-p"></span>${e.sourceB.split(',')[0].trim()}</span>` : ''}
+            </div>
+          </div>
+          <div class="ev-right">
+            <span class="sbadge ${statusClass}">${symb}</span>
+            <div class="prob-num ${probClass}">${e.prob}%</div>
+            <div class="prob-lbl">PROBABILITY</div>
+          </div>
+        </div>
+        <div class="ev-detail">
+          ${(sideAHtml || sideBHtml) ? `<div class="sides-grid">${sideAHtml}${sideBHtml}</div>` : ''}
+          ${reasoningHtml}
+        </div>
+      </div>`;
+
+    document.getElementById('ai-events').insertAdjacentHTML('afterbegin', html);
+  }
+
+  function addToRawPanel(e) {
+    const sideACol = document.querySelector('#raw-articles .raw-col:first-child');
+    const sideBCol = document.querySelector('#raw-articles .raw-col:last-child');
+
+    if (e.sideA && sideACol) {
+      sideACol.insertAdjacentHTML('beforeend', `
+        <div class="raw-art" data-entry-id="${e.id}">
+          <div class="raw-src">${e.sourceA || 'SUBMITTED SOURCE'}</div>
+          <div class="raw-ttl">${e.title} — ${e.sideA.substring(0, 100)}${e.sideA.length > 100 ? '...' : ''}</div>
+          <div class="raw-bot"><span>${e.time}</span></div>
+        </div>`);
+    }
+
+    if (e.sideB && sideBCol) {
+      sideBCol.insertAdjacentHTML('beforeend', `
+        <div class="raw-art" data-entry-id="${e.id}">
+          <div class="raw-src">${e.sourceB || 'REGIONAL SOURCE'}</div>
+          <div class="raw-ttl">${e.sideB.substring(0, 120)}${e.sideB.length > 120 ? '...' : ''}</div>
+          <div class="raw-bot"><span>${e.time}</span></div>
+        </div>`);
+    }
+  }
+
+  function addToTicker(e) {
+    const symb = e.status === 'confirmed' ? '<span class="t-conf">✓ CONFIRMED</span>' : e.status === 'pending' ? '<span class="t-pend">~ PENDING</span>' : '<span class="t-disp">✗ DISPUTED</span>';
+    const ticker = document.getElementById('ticker-inner');
+    const item = document.createElement('span');
+    item.className = 'ticker-item';
+    item.setAttribute('data-entry-id', e.id);
+    item.innerHTML = `${symb} — ${e.title} · ${e.prob}%`;
+    ticker.appendChild(item);
+  }
+
+  function removeFromPanels(id) {
+    document.querySelectorAll(`[data-entry-id="${id}"]`).forEach(el => el.remove());
+  }
+
+  function deleteEntry(id) {
+    removeFromPanels(id);
+    entries = entries.filter(x => x.id !== id);
+    renderEntries();
+    showToast('Entry deleted');
+  }
+
+  function clearForm() {
+    ['f-title','f-time','f-side-a','f-source-a','f-side-b','f-source-b','f-reasoning'].forEach(id => {
+      document.getElementById(id).value = '';
+    });
+    selectStatus('confirmed');
+  }
+
+  // ===== TOAST =====
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
+  // ===== ANIMATE BARS ON LOAD =====
+  window.addEventListener('load', () => {
+    document.querySelectorAll('.pfill').forEach(bar => {
+      const w = bar.style.width;
+      bar.style.width = '0';
+      setTimeout(() => bar.style.width = w, 200);
+    });
+  });
+</script>
+
+</body>
+</html>
