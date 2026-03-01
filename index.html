@@ -1146,22 +1146,57 @@
   // ===== SUBMIT ENTRY =====
   let entries = [];
 
-  function submitEntry() {
+async function submitEntry() {
     const title = document.getElementById('f-title').value.trim();
     if (!title) { showToast('⚠ Please enter a headline'); return; }
+
+    const sideA = document.getElementById('f-side-a').value.trim();
+    const sideB = document.getElementById('f-side-b').value.trim();
+    const sourceA = document.getElementById('f-source-a').value.trim();
+    const sourceB = document.getElementById('f-source-b').value.trim();
+
+    // Show loading
+    const btn = document.querySelector('.submit-btn');
+    btn.textContent = 'ANALYZING...';
+    btn.disabled = true;
+
+    let aiResult = { probability: document.getElementById('f-prob').value, status: selectedStatus, reasoning: document.getElementById('f-reasoning').value.trim() };
+
+    try {
+      const response = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, sideA, sideB, sourceA, sourceB })
+      });
+      if (response.ok) {
+        const data = await response.json();
+        aiResult = {
+          probability: data.probability || aiResult.probability,
+          status: data.status || aiResult.status,
+          reasoning: data.reasoning || aiResult.reasoning
+        };
+        selectStatus(aiResult.status);
+        document.getElementById('f-prob').value = aiResult.probability;
+        updateProb(aiResult.probability);
+        document.getElementById('f-reasoning').value = aiResult.reasoning;
+        showToast('⬡ AI analysis complete');
+      }
+    } catch(e) {
+      showToast('⚠ AI unavailable, using manual values');
+    }
+
+    btn.textContent = 'SUBMIT TO NEUTRAL GROUND';
+    btn.disabled = false;
 
     const entry = {
       id: Date.now(),
       title,
       conflict: document.getElementById('f-conflict').value,
       time: document.getElementById('f-time').value || new Date().toUTCString().slice(0,25) + ' UTC',
-      sideA: document.getElementById('f-side-a').value.trim(),
-      sourceA: document.getElementById('f-source-a').value.trim(),
-      sideB: document.getElementById('f-side-b').value.trim(),
-      sourceB: document.getElementById('f-source-b').value.trim(),
-      status: selectedStatus,
-      prob: document.getElementById('f-prob').value,
-      reasoning: document.getElementById('f-reasoning').value.trim(),
+      sideA, sourceA, sideB, sourceB,
+      status: aiResult.status,
+      prob: aiResult.probability,
+      reasoning: aiResult.reasoning,
       published: false
     };
 
@@ -1170,34 +1205,6 @@
     clearForm();
     showToast('✓ Entry submitted successfully');
   }
-
-  function renderEntries() {
-    const list = document.getElementById('entries-list');
-    document.getElementById('entry-count').textContent = entries.length;
-
-    list.innerHTML = entries.map(e => {
-      const statusColor = e.status === 'confirmed' ? 'var(--confirmed)' : e.status === 'pending' ? 'var(--pending)' : 'var(--disputed)';
-      const statusSymbol = e.status === 'confirmed' ? '✓' : e.status === 'pending' ? '~' : '✗';
-      return `
-        <div class="entry-item" id="entry-${e.id}">
-          <div class="entry-main">
-            <div class="entry-title">${e.title}</div>
-            <div class="entry-meta">
-              <span>${e.conflict}</span>
-              <span>${e.time}</span>
-              <span style="color:${statusColor}">${statusSymbol} ${e.status.toUpperCase()} · ${e.prob}%</span>
-              ${e.published ? '<span style="color:var(--confirmed)">● LIVE</span>' : '<span style="color:var(--muted)">● DRAFT</span>'}
-            </div>
-          </div>
-          <div class="entry-actions">
-            <button class="entry-btn publish" onclick="publishEntry(${e.id})">${e.published ? 'UNPUBLISH' : 'PUBLISH'}</button>
-            <button class="entry-btn del" onclick="deleteEntry(${e.id})">DELETE</button>
-          </div>
-        </div>
-      `;
-    }).join('');
-  }
-
   function publishEntry(id) {
     const e = entries.find(x => x.id === id);
     if (!e) return;
